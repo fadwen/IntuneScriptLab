@@ -117,12 +117,9 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $manifest = @(Get-ChildItem -Path . -Filter *.psd1 -File)
-          if ($manifest.Count -ne 1) {
-              throw "Expected one module manifest at the repository root, found $($manifest.Count)."
-          }
-          $module = $manifest[0].BaseName
-          $version = (Import-PowerShellDataFile -Path $manifest[0].FullName).ModuleVersion
+          # Named, as the publish job names it: the root holds PSScriptAnalyzerSettings.psd1 too
+          $module = 'IntuneScriptLab'
+          $version = (Import-PowerShellDataFile -LiteralPath "./$module.psd1").ModuleVersion
 
           # The section runs from the version's heading to the next '## [' heading
           $lines = @(Get-Content -Path ./CHANGELOG.md)
