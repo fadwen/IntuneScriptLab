@@ -11,6 +11,11 @@
     second edit cannot keep only the first. An edit built from the script's own text, or from a
     table elsewhere in the rule (the switch IslInteractiveCall appends, the replacement
     Get-IslReturnReplacement builds), has no literal to compare, and is held by its rule's name only.
+
+    The two build gates of the README's "Upgrading from 0.34" section are run as written, each in a
+    new process, against a folder with a script that cannot be analyzed: the gate for 0.34.0 passes
+    on it and the one for 0.35.0 fails the step, as the section says. Those tests start processes,
+    so they are tagged Integration.
 #>
 
 BeforeDiscovery {
@@ -119,5 +124,139 @@ Describe 'The README''s list of the edits Repair-IntuneScript makes' -Tag 'Unit'
         $named.Count | Should-BeGreaterThan 0
         $Offering.Count | Should-BeGreaterThan 0
         @($named | Where-Object { $_ -notin $Offering }) | Should-BeCollection -Count 0
+    }
+}
+
+Describe 'The README''s upgrade note: the two build gates it shows' -Tag 'Unit', 'Documentation', 'Integration' {
+    BeforeAll {
+        $script:ModuleRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+        # The module this tree holds, imported once for the run: a copy installed from the Gallery
+        # would otherwise be tested in its place
+        $loaded = Get-Module -Name IntuneScriptLab
+        if (-not $loaded -or $loaded.ModuleBase -ne $script:ModuleRoot) {
+            Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'IntuneScriptLab.psd1') -Force
+        }
+        . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests\TestHelpers\TestHelpers.ps1')
+
+        # The powershell blocks of the section, as written there: the gate for 0.34.0, then the one
+        # for 0.35.0 and later
+        $readmePath = Join-Path -Path $script:ModuleRoot -ChildPath 'README.md'
+        $readme = [System.IO.File]::ReadAllText($readmePath).Replace("`r`n", "`n")
+        $sectionStart = $readme.IndexOf("`n## Upgrading from 0.34`n")
+        $sectionEnd = $readme.IndexOf("`n## ", [Math]::Max($sectionStart, 0) + 1)
+        $script:UpgradeGates = @()
+        if ($sectionStart -ge 0 -and $sectionEnd -gt $sectionStart) {
+            $section = $readme.Substring($sectionStart, $sectionEnd - $sectionStart)
+            $script:UpgradeGates = @(
+                foreach ($match in [regex]::Matches($section, '(?s)```powershell\n(.*?)\n```')) {
+                    , ([string[]]($match.Groups[1].Value -split "`n"))
+                }
+            )
+        }
+
+        function script:Invoke-UpgradeGate {
+            <#
+            .SYNOPSIS
+                Runs one of the README's two upgrade gates against a folder of remediations.
+
+            .DESCRIPTION
+                Writes a Remediations folder with one detection script that has no finding and,
+                with -Unanalyzable, a second one beside a settings file with a value that is not
+                allowed, which Test-IntuneScript reports as an error for that script and does not
+                analyze. Then runs the gate's statements from that folder with
+                Invoke-CallerScript, as a script without a try runs them.
+
+                Invoke-CallerScript starts the script with -File, so its statements run in the
+                global scope, where the gate's preference reaches the module by itself. In a child
+                scope, as the workflow template calls the gate script with &, it does not, and only
+                -ErrorAction Stop makes the gate stop.
+
+            .PARAMETER Index
+                0 for the gate written for 0.34.0, 1 for the one for 0.35.0 and later.
+
+            .PARAMETER Scope
+                Global runs the statements as the script itself; Child runs them in a script block
+                called with &.
+
+            .PARAMETER Unanalyzable
+                Adds the script that cannot be analyzed.
+
+            .EXAMPLE
+                Invoke-UpgradeGate -Index 1 -Scope Child -Unanalyzable
+
+                Runs the gate for 0.35.0 in a child scope against a folder with a script it cannot
+                analyze.
+
+            .INPUTS
+                None.
+
+            .OUTPUTS
+                IntuneScriptLab.Test.CallerScriptResult. What the script did, from Invoke-CallerScript.
+            #>
+            [CmdletBinding()]
+            [OutputType('IntuneScriptLab.Test.CallerScriptResult')]
+            param(
+                [Parameter(Mandatory)]
+                [ValidateSet(0, 1)]
+                [int]$Index,
+
+                [Parameter(Mandatory)]
+                [ValidateSet('Global', 'Child')]
+                [string]$Scope,
+
+                [Parameter()]
+                [switch]$Unanalyzable
+            )
+
+            $name = 'upgrade-' + [guid]::NewGuid().ToString('N')
+            $folder = Join-Path -Path $TestDrive -ChildPath $name
+            $null = New-TestScript "$name\Remediations\A\Detect.ps1" (
+                "if (Test-Path 'C:\x') { Write-Output 'ok'; exit 0 } else { Write-Output 'missing'; exit 1 }")
+            if ($Unanalyzable) {
+                $null = New-TestScript "$name\Remediations\B\Detect.ps1" 'exit 0'
+                $settings = Join-Path -Path $folder -ChildPath 'Remediations\B\IntuneScriptLab.settings.psd1'
+                Set-Content -LiteralPath $settings -Value "@{ MinimumSeverity = 'Fatal' }" -Encoding ascii
+            }
+
+            $gate = $script:UpgradeGates[$Index]
+            if ($Scope -eq 'Child') {
+                $gate = @('& {') + $gate + @('}')
+            }
+            $statements = @("Set-Location -LiteralPath '$folder'") + $gate
+            Invoke-CallerScript -Statement $statements
+        }
+    }
+
+    It 'shows two gates' {
+        $script:UpgradeGates | Should-BeCollection -Count 2
+    }
+
+    It 'passes a folder whose scripts have no finding, written for <Version>' -ForEach @(
+        @{ Index = 0; Version = '0.34.0' }
+        @{ Index = 1; Version = '0.35.0' }
+    ) {
+        $run = Invoke-UpgradeGate -Index $Index -Scope Child
+
+        $run.ReachedEnd | Should-BeTrue
+        $run.ExitCode | Should-Be 0
+    }
+
+    It 'written for 0.34.0, passes on a script it could not analyze, as the note says' {
+        $run = Invoke-UpgradeGate -Index 0 -Scope Child -Unanalyzable
+
+        $run.ReachedEnd | Should-BeTrue
+        $run.ExitCode | Should-Be 0
+        $run.ErrorId | Should-BeCollection -Count 1
+        $run.ErrorId[0] | Should-BeLikeString 'SettingsInvalid,*'
+    }
+
+    It 'written for 0.35.0, fails the step on a script it could not analyze, in the <Scope> scope' -ForEach @(
+        @{ Scope = 'Global' }
+        @{ Scope = 'Child' }
+    ) {
+        $run = Invoke-UpgradeGate -Index 1 -Scope $Scope -Unanalyzable
+
+        $run.ReachedEnd | Should-BeFalse
+        $run.ExitCode | Should-Be 1
     }
 }
