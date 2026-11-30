@@ -9,6 +9,21 @@ entries are carried over from the manifest's release notes.
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-11-29
+
+The module follows ai-powershell-standards 2.0.0 (#77). Most of the work is inside it: every
+nested helper is a private function of its own, the source is laid out as the standards ask, and
+the module runs under strict mode. What a caller notices is how the commands fail. Every command
+ends on a failure the way a compiled cmdlet does, where it used `throw`, and each failure the
+module detects has an error ID of its own, listed in the README. **A script that calls a command
+and must stop when it fails sets `$ErrorActionPreference = 'Stop'` or makes the call inside `try`,
+and a build gate on `Test-IntuneScript` passes `-ErrorAction Stop`, or it passes on scripts that
+were never analyzed.** The commands that take several scripts or logs report one that fails and
+go on with the rest. `-WhatIf` and `-Confirm` preview the commands that run a script or write a
+report, and a run as another account copies its script to a folder that only SYSTEM, the
+Administrators, the caller and the run's own account can change. CI gains a credential scan, a
+performance gate and a rehearsal of the release on every pull request.
+
 ### Added
 
 - A credential scan in CI: the `credentials` job of the quality gates, which the release runs too,
@@ -196,7 +211,7 @@ entries are carried over from the manifest's release notes.
   `CmTraceTimestampInvalid`, `DiagnosticPackageExists`. **A script that calls one of them without
   `try` and without `$ErrorActionPreference = 'Stop'` now goes on at its next statement after the
   failure, where it used to end.** In return, `-ErrorAction SilentlyContinue` on the call no longer
-  lets the command carry on past its own failure. The other commands still use `throw`.
+  lets the command carry on past its own failure.
 - `Get-IntuneAgentLog` reports a path that does not exist, and a log it cannot read or parse, as
   an error for that one item and goes on with the others, where the first such item ended the
   command. The same holds for `Get-IntuneAgentTimeline` and `Export-IntuneAgentDiagnostic`, which
@@ -1066,7 +1081,8 @@ Nothing any command does has changed.
 
 - Static rules: `Test-IntuneScript`.
 
-[Unreleased]: https://github.com/fadwen/IntuneScriptLab/compare/v0.34.0...HEAD
+[Unreleased]: https://github.com/fadwen/IntuneScriptLab/compare/v0.35.0...HEAD
+[0.35.0]: https://github.com/fadwen/IntuneScriptLab/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/fadwen/IntuneScriptLab/compare/v0.33.0...v0.34.0
 [0.33.0]: https://github.com/fadwen/IntuneScriptLab/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/fadwen/IntuneScriptLab/compare/v0.31.0...v0.32.0
