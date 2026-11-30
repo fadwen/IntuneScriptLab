@@ -134,8 +134,9 @@ unless it asks to stop:
   or makes the call inside `try`. `-ErrorAction Stop` on the call alone does not stop it.
 - `Test-IntuneScript`, `Repair-IntuneScript`, `Invoke-IntuneDetectionTest`,
   `Invoke-IntuneRequirementTest`, `Invoke-IntunePlatformScriptTest`, `Get-IntuneAgentLog`,
-  `Get-IntuneAgentTimeline` and `Export-IntuneAgentDiagnostic` report a path, script or log that
-  fails as an error for that one item, and go on with the rest. A build gate that counts the
+  `Get-IntuneAgentTimeline`, `Export-IntuneAgentDiagnostic` and `Get-IntuneScriptHealth` report a
+  path, script, log or report file that fails as an error for that one item, and go on with the
+  rest. A build gate that counts the
   findings then counts only those of the scripts that were analyzed, and can pass with none.
 
 A script that calls the module, and a CI step that runs one, sets the preference first and passes
@@ -158,11 +159,12 @@ if (@($findings | Where-Object Severity -EQ 'Error').Count -gt 0) {
 }
 ```
 
-The preference ends the script when a command ends with an error. `-ErrorAction Stop` makes the
-error for one script end the command, so that the preference ends the script there too. The
-preference reaches the module by itself only when it is set in the global scope, which is where
-`pwsh -File` and a GitHub Actions `pwsh` step run a script. Set inside a function or a script
-block, it does not, and the gate without `-ErrorAction Stop` passes.
+`-ErrorAction Stop` turns the error for one script into one that ends the command, and the calling
+script with it. The preference ends the script when a command ends with an error of its own, which
+`-ErrorAction Stop` does not do. Set in the global scope, where `pwsh -File` and a GitHub Actions
+`pwsh` step run a script, the preference also reaches the module and stops the command at the error
+for one script. Set inside a function or a script block, it does not reach the module, and the gate
+without `-ErrorAction Stop` passes.
 
 What each caller saw, run as a script with `pwsh -File` and with `powershell -File` against
 `v0.34.0` and `v0.35.0`, with one path that is not there and one folder of scripts:
@@ -177,9 +179,12 @@ What each caller saw, run as a script with `pwsh -File` and with `powershell -Fi
 
 From 0.35.0 on, `Examples/Invoke-IntuneScriptGate.ps1` passes `-ErrorAction Stop` to
 `Test-IntuneScript`, and `Examples/intune-script-gate.yml` sets the preference in its step. A copy
-of the gate taken from 0.34.0 sets the preference in its own scope only. Called with `&`, as the
-workflow calls it, that does not reach the module, and the gate passes on a script it could not
-analyze. Copy both files again. A failure that a command detects itself carries an ID of its own;
+of the gate taken from 0.34.0 sets the preference in its own scope only. Called with `&` from a
+script that does not set it in the global scope, that does not reach the module, and the gate
+passes on a script it could not analyze. A GitHub Actions `pwsh` step sets the preference in the
+global scope before the workflow's own lines, so there the workflow of 0.34.0 still fails the
+step; a gate called from a script of your own, or under a CI system that does not set it, does
+not. Copy both files again. A failure that a command detects itself carries an ID of its own;
 [Troubleshooting](#troubleshooting) lists them.
 
 ## Rules

@@ -168,8 +168,8 @@ Describe 'The README''s upgrade note: the two build gates it shows' -Tag 'Unit',
 
                 Invoke-CallerScript starts the script with -File, so its statements run in the
                 global scope, where the gate's preference reaches the module by itself. In a child
-                scope, as the workflow template calls the gate script with &, it does not, and only
-                -ErrorAction Stop makes the gate stop.
+                scope, as when a script that sets no preference itself calls the gate with &, it
+                does not, and only -ErrorAction Stop makes the gate stop.
 
             .PARAMETER Index
                 0 for the gate written for 0.34.0, 1 for the one for 0.35.0 and later.
