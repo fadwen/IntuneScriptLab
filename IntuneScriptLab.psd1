@@ -71,9 +71,9 @@ pre-flight over the tenant's deployed scripts and readers for the agent's logs
         analyzed. The commands that take several scripts or logs report one that fails and go on
         with the rest. -WhatIf and -Confirm preview the commands that run a script or write a
         report. A run as another account copies its script to a folder that only SYSTEM, the
-        Administrators and the caller can change. The module runs under strict mode, and its
-        static tables are data files under Data. See CHANGELOG.md.
-0.34.0 -Evidence correction. Test-IntuneDeployedScript cited the round 9 include-plus-exclude
+        Administrators, the caller and the run's own account can change. The module runs under
+        strict mode, and its static tables are data files under Data. See CHANGELOG.md.
+0.34.0 - Evidence correction. Test-IntuneDeployedScript cited the round 9 include-plus-exclude
         experiment as a policy no device runs; the device has run it every hour since, because the
         service drops the exclusion and keeps the include. The evidence names the two experiments
         that do show a policy without an include never running, and Findings records the corrected

@@ -21,8 +21,8 @@ and a build gate on `Test-IntuneScript` passes `-ErrorAction Stop`, or it passes
 were never analyzed.** The commands that take several scripts or logs report one that fails and
 go on with the rest. `-WhatIf` and `-Confirm` preview the commands that run a script or write a
 report, and a run as another account copies its script to a folder that only SYSTEM, the
-Administrators and the caller can change. CI gains a credential scan, a performance gate and a
-rehearsal of the release on every pull request.
+Administrators, the caller and the run's own account can change. CI gains a credential scan, a
+performance gate and a rehearsal of the release on every pull request.
 
 ### Added
 
@@ -211,7 +211,7 @@ rehearsal of the release on every pull request.
   `CmTraceTimestampInvalid`, `DiagnosticPackageExists`. **A script that calls one of them without
   `try` and without `$ErrorActionPreference = 'Stop'` now goes on at its next statement after the
   failure, where it used to end.** In return, `-ErrorAction SilentlyContinue` on the call no longer
-  lets the command carry on past its own failure. The other commands still use `throw`.
+  lets the command carry on past its own failure.
 - `Get-IntuneAgentLog` reports a path that does not exist, and a log it cannot read or parse, as
   an error for that one item and goes on with the others, where the first such item ended the
   command. The same holds for `Get-IntuneAgentTimeline` and `Export-IntuneAgentDiagnostic`, which
