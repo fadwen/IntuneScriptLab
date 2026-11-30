@@ -9,6 +9,17 @@ entries are carried over from the manifest's release notes.
 
 ## [Unreleased]
 
+### Added
+
+- An "Upgrading from 0.34" section in the README, for the change in how the commands fail. It
+  shows a build gate written for 0.34.0 and the same gate for 0.35.0, with
+  `$ErrorActionPreference = 'Stop'` and `-ErrorAction Stop`, and a table of what a calling script
+  saw under each version. A gate script copied from 0.34.0's `Examples` sets the preference in its
+  own scope only. Under 0.35.0, called with `&` from a script that does not set the preference in
+  the global scope, it passes on a script it could not analyze. A GitHub Actions `pwsh` step sets
+  the preference there, so the workflow of 0.34.0 still fails the step. The section says to copy
+  both files again. A test runs both gates as written (#164).
+
 ### Changed
 
 - The GitHub release notes are built by `Build/Build-ReleaseNote.ps1`, which the release workflow

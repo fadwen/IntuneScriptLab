@@ -31,6 +31,7 @@ Windows PowerShell 5.1 and PowerShell 7; x86, x64 and ARM64 hosts.
 - [Quick start](#quick-start)
 - [Prerequisites](#prerequisites)
 - [Installation](#installation)
+- [Upgrading from 0.34](#upgrading-from-034)
 - [Rules](#rules)
 - [Script type, context and architecture](#script-type-context-and-architecture)
 - [Suppressions and settings](#suppressions-and-settings)
@@ -121,6 +122,70 @@ Get-ChildItem .\Remediations -Recurse -Filter *.ps1 | Test-IntuneScript -Minimum
 
 Each finding has `RuleName`, `Severity`, `Message`, `ScriptPath`, `Line`, `Column`, `Text` (the
 offending code) and `Evidence` (the observed behaviour the rule rests on).
+
+## Upgrading from 0.34
+
+0.35.0 changed how the commands fail. Under 0.34.0 a failure ended the script that called the
+command. From 0.35.0 a command fails the way a compiled cmdlet does, and the calling script goes on
+unless it asks to stop:
+
+- A failure that ends a command, such as `-Credential` given with `-Context System`, ends only that
+  command. The script goes on at its next statement unless it sets `$ErrorActionPreference = 'Stop'`
+  or makes the call inside `try`. `-ErrorAction Stop` on the call alone does not stop it.
+- `Test-IntuneScript`, `Repair-IntuneScript`, `Invoke-IntuneDetectionTest`,
+  `Invoke-IntuneRequirementTest`, `Invoke-IntunePlatformScriptTest`, `Get-IntuneAgentLog`,
+  `Get-IntuneAgentTimeline`, `Export-IntuneAgentDiagnostic` and `Get-IntuneScriptHealth` report a
+  path, script, log or report file that fails as an error for that one item, and go on with the
+  rest. A build gate that counts the
+  findings then counts only those of the scripts that were analyzed, and can pass with none.
+
+A script that calls the module, and a CI step that runs one, sets the preference first and passes
+`-ErrorAction Stop` to the command whose result it relies on. A build gate written for 0.34.0:
+
+```powershell
+$findings = @(Test-IntuneScript -Path .\Remediations -ScriptType Detection)
+if (@($findings | Where-Object Severity -EQ 'Error').Count -gt 0) {
+    exit 1
+}
+```
+
+The same gate for 0.35.0 and later:
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$findings = @(Test-IntuneScript -Path .\Remediations -ScriptType Detection -ErrorAction Stop)
+if (@($findings | Where-Object Severity -EQ 'Error').Count -gt 0) {
+    exit 1
+}
+```
+
+`-ErrorAction Stop` turns the error for one script into one that ends the command, and the calling
+script with it. The preference ends the script when a command ends with an error of its own, which
+`-ErrorAction Stop` does not do. Set in the global scope, where `pwsh -File` and a GitHub Actions
+`pwsh` step run a script, the preference also reaches the module and stops the command at the error
+for one script. Set inside a function or a script block, it does not reach the module, and the gate
+without `-ErrorAction Stop` passes.
+
+What each caller saw, run as a script with `pwsh -File` and with `powershell -File` against
+`v0.34.0` and `v0.35.0`, with one path that is not there and one folder of scripts:
+
+| The calling script | 0.34.0 | 0.35.0 |
+|---|---|---|
+| Sets no preference; a path is not there | Ends, exit code 1 | Goes on with the other scripts' findings, exit code 0 |
+| Sets no preference; a command ends with an error | Ends, exit code 1 | Goes on at its next statement, exit code 0 |
+| Passes `-ErrorAction Stop` only; a command ends with an error | Ends, exit code 1 | Goes on at its next statement, exit code 0 |
+| Sets the preference in a script block; a path is not there | Ends, exit code 1 | Goes on with the other scripts' findings, exit code 0 |
+| Sets the preference and passes `-ErrorAction Stop` | Ends, exit code 1 | Ends, exit code 1 |
+
+From 0.35.0 on, `Examples/Invoke-IntuneScriptGate.ps1` passes `-ErrorAction Stop` to
+`Test-IntuneScript`, and `Examples/intune-script-gate.yml` sets the preference in its step. A copy
+of the gate taken from 0.34.0 sets the preference in its own scope only. Called with `&` from a
+script that does not set it in the global scope, that does not reach the module, and the gate
+passes on a script it could not analyze. A GitHub Actions `pwsh` step sets the preference in the
+global scope before the workflow's own lines, so there the workflow of 0.34.0 still fails the
+step; a gate called from a script of your own, or under a CI system that does not set it, does
+not. Copy both files again. A failure that a command detects itself carries an ID of its own;
+[Troubleshooting](#troubleshooting) lists them.
 
 ## Rules
 
