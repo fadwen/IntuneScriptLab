@@ -50,6 +50,7 @@ Everything specific to this module is in `CLAUDE.md`. The ones most often trippe
 ./Build/Build-Help.ps1 -SkipUpdate                      # after editing docs/
 ./Build/Build-RuleReference.ps1                         # after changing a rule
 ./Build/Test-MarkdownLink.ps1                           # after editing Markdown
+./Build/Build-ReleaseNote.ps1                           # the GitHub release notes of the manifest's version
 ./Build/Publish-Module.ps1 -WhatIf                      # the full release rehearsal
 ```
 

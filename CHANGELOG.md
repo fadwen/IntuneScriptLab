@@ -9,6 +9,14 @@ entries are carried over from the manifest's release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- The GitHub release notes are built by `Build/Build-ReleaseNote.ps1`, which the release workflow
+  runs to create the release and `Build/Publish-Module.ps1` runs before it stages anything. The
+  release rehearsal of every pull request therefore fails when the manifest's version has no
+  `CHANGELOG.md` section, or an empty one, and so does a release, before the Gallery upload rather
+  than after it. The notes link the history through the manifest's `ProjectUri` (#161).
+
 ### Fixed
 
 - The release workflow published 0.35.0 to the Gallery and then failed to create its GitHub

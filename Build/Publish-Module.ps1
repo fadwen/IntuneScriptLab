@@ -27,7 +27,10 @@
     rules module Get-IntuneAnalyzerRulePath returns.
 
     Before staging, Build-Help.ps1 validates the help Markdown under docs/ and rebuilds
-    en-US/IntuneScriptLab-Help.xml, which is the help every exported command serves.
+    en-US/IntuneScriptLab-Help.xml, which is the help every exported command serves, and
+    Build-ReleaseNote.ps1 builds the GitHub release notes from the version's CHANGELOG.md
+    section, so that a missing or empty section fails the rehearsal, and the release before
+    the upload.
 
 .PARAMETER ApiKey
     PowerShell Gallery API key, from https://www.powershellgallery.com/account/apikeys.
@@ -333,6 +336,14 @@ $measured = foreach ($measurement in $measurements) {
     "$($measurement.Field) $length/$($measurement.Limit)"
 }
 Write-Information "Gallery metadata: $($measured -join ', ') characters." -InformationAction Continue
+
+# The release workflow creates the tag's GitHub release from the version's CHANGELOG.md section
+# after the upload. Built here as well, so that a section that is missing or empty, or a break in
+# the script, fails the rehearsal of a pull request and the release before the upload.
+$releaseNoteBuild = Join-Path -Path $PSScriptRoot -ChildPath 'Build-ReleaseNote.ps1'
+$releaseNote = & $releaseNoteBuild -ModuleRoot $ModuleRoot
+$noteSummary = "GitHub release notes: $($releaseNote.Text.Length) characters from the '## [$version]' section."
+Write-Information $noteSummary -InformationAction Continue
 
 # --- 3. Already published? --------------------------------------------------------
 # A version number is consumed forever on first publish. Learning that from a rejected
