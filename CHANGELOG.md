@@ -9,6 +9,14 @@ entries are carried over from the manifest's release notes.
 
 ## [Unreleased]
 
+### Fixed
+
+- The release workflow published 0.35.0 to the Gallery and then failed to create its GitHub
+  release: the job that builds the release notes took every `.psd1` file at the repository root
+  for the module manifest, and `PSScriptAnalyzerSettings.psd1` has been there since the source
+  was laid out as the standards ask (#73). It reads `IntuneScriptLab.psd1` by name, as the publish
+  job does.
+
 ## [0.35.0] - 2026-11-29
 
 The module follows ai-powershell-standards 2.0.0 (#77). Most of the work is inside it: every
