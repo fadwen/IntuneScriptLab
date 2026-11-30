@@ -33,7 +33,8 @@ BeforeAll {
             Leaves ProjectUri out of the manifest.
 
         .PARAMETER ExtraFile
-            A hashtable of file name, relative to the folder, to the text of the file.
+            A hashtable of file name, relative to the folder, to the text of the file. These are
+            written last, so one named IntuneScriptLab.psd1 replaces the manifest.
 
         .EXAMPLE
             New-ReleaseRoot -Version '1.2.0' -Changelog '## [1.2.0] - 2026-01-01', '', 'Text.'
@@ -217,6 +218,14 @@ Describe 'Build/Build-ReleaseNote.ps1' -Tag 'Unit', 'Build' {
 
             { & $script:Builder -ModuleRoot $root } |
                 Should-Throw -ExceptionMessage '*has no PrivateData.PSData.ProjectUri*'
+        }
+
+        It 'Fails, naming the key, when the manifest has no ModuleVersion' {
+            $noVersion = "@{ PrivateData = @{ PSData = @{ ProjectUri = 'https://github.com/example/x' } } }"
+            $extra = @{ 'IntuneScriptLab.psd1' = $noVersion }
+            $root = New-ReleaseRoot -Version '1.2.0' -Changelog $script:Changelog -ExtraFile $extra
+
+            { & $script:Builder -ModuleRoot $root } | Should-Throw -ExceptionMessage '*has no ModuleVersion*'
         }
     }
 }
